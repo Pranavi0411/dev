@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Temple Donation Transparency Tracker</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f9f9f9; margin: 20px; }
+    h1 { text-align: center; color: #6a1b9a; }
+    .section { background: white; padding: 15px; margin: 10px 0; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    button { margin-top: 5px; padding: 5px 10px; border-radius: 5px; border: none; background: #6a1b9a; color: white; cursor: pointer; }
+    button:hover { background: #4a148c; }
+    input, select { padding: 5px; margin: 3px; border-radius: 5px; border: 1px solid #ccc; }
+    .ledger { font-size: 14px; }
+    .qrcode { margin-top: 10px; }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+  <h1>🛕 Temple Donation Transparency Tracker</h1>
+
+  <!-- Donation Section -->
+  <div class="section">
+    <h2>Add Donation</h2>
+    <input id="donorName" placeholder="Donor Name" />
+    <input id="donationAmount" type="number" placeholder="Amount (₹)" />
+    <button onclick="addDonation()">Donate</button>
+    <div id="donationList"></div>
+  </div>
+
+  <!-- Expense Section -->
+  <div class="section">
+    <h2>Add Expense</h2>
+    <input id="expensePurpose" placeholder="Purpose" />
+    <input id="expenseAmount" type="number" placeholder="Amount (₹)" />
+    <input id="proofUrl" placeholder="Proof (URL of receipt/photo)" />
+    <button onclick="addExpense()">Add Expense</button>
+    <div id="expenseList"></div>
+  </div>
+
+  <!-- Trace Donations -->
+  <div class="section">
+    <h2>Trace Donation</h2>
+    <input id="traceId" placeholder="Donation ID" />
+    <button onclick="traceDonation()">Trace</button>
+    <div id="traceResult"></div>
+  </div>
+
+  <!-- Ledger Section -->
+  <div class="section">
+    <h2>📜 Public Ledger</h2>
+    <div id="ledger"></div>
+  </div>
+
+<script>
+let donations = JSON.parse(localStorage.getItem('donations') || '[]');
+let expenses = JSON.parse(localStorage.getItem('expenses') || '[]');
+
+function saveData(){
+  localStorage.setItem('donations', JSON.stringify(donations));
+  localStorage.setItem('expenses', JSON.stringify(expenses));
+  render();
+}
+
+function addDonation(){
+  let name = document.getElementById('donorName').value;
+  let amt = parseInt(document.getElementById('donationAmount').value);
+  if(!name || !amt) return alert('Enter name & amount');
+  let id = 'D' + Date.now();
+  let donation = {id, name, amt, used:0};
+  donations.push(donation);
+  saveData();
+  generateQR(id, amt, name);
+}
+
+function generateQR(id, amt, name){
+  let div = document.createElement('div');
+  div.innerHTML = `<b>Receipt for ${name} (₹${amt})</b><br>Donation ID: ${id}<div class='qrcode' id='qr-${id}'></div>`;
+  document.getElementById('donationList').appendChild(div);
+  new QRCode(document.getElementById(`qr-${id}`), id);
+}
+
+function addExpense(){
+  let purpose = document.getElementById('expensePurpose').value;
+  let amt = parseInt(document.getElementById('expenseAmount').value);
+  let proof = document.getElementById('proofUrl').value;
+  if(!purpose || !amt) return alert('Enter purpose & amount');
+  let id = 'E' + Date.now();
+  expenses.push({id, purpose, amt, proof});
+  saveData();
+}
+
+function traceDonation(){
+  let id = document.getElementById('traceId').value;
+  let donation = donations.find(d=>d.id===id);
+  if(!donation) return alert('Donation not found');
+  let html = `<h3>Donation ${id}</h3><p>Donor: ${donation.name}, Amount: ₹${donation.amt}</p>`;
+  html += `<p>Used: ₹${donation.used}, Remaining: ₹${donation.amt-donation.used}</p>`;
+  document.getElementById('traceResult').innerHTML = html;
+}
+
+function render(){
+  document.getElementById('ledger').innerHTML = '<b>Donations:</b><br>' + donations.map(d=> `${d.id} - ${d.name} - ₹${d.amt}`).join('<br>') + '<br><br><b>Expenses:</b><br>' + expenses.map(e=> `${e.id} - ${e.purpose} - ₹${e.amt} - Proof: <a href='${e.proof}' target='_blank'>Link</a>`).join('<br>');
+  document.getElementById('donationList').innerHTML = '';
+  donations.forEach(d=>generateQR(d.id,d.amt,d.name));
+}
+
+render();
+</script>
+</body>
+</html>
